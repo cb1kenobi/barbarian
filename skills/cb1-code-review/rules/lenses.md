@@ -51,6 +51,8 @@ For benchmarks, metrics, health checks and tests, ask whether the code measures 
   name.
 - Does the label match the operation?
 
+When the result is published or gates a decision, a measurement defect is a correctness finding, not a nit.
+
 A test that passes before the change is not evidence.
 
 ## Symmetry

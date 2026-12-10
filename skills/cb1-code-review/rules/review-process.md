@@ -17,3 +17,5 @@ Then apply [the lenses](lenses.md) to each file group, writing a concrete hypoth
 Follow changed values across API, process, storage, and trust boundaries. Check both producers and consumers when a type, schema, default, or serialized format changes. Inspect call sites rather than assuming a function is used as its name suggests.
 
 Before reporting a finding, read enough surrounding code to demonstrate the failure and confirm that the reviewed change introduced or worsened it. Confidence and severity are separate: do not present an unverified suspicion at a lower severity. Raise confidence by investigating: read the caller, run the code, or write a short reproduction. A suspicion still open after that goes in the Unverified list, not silently away.
+
+On a re-review, judge each fix as well as the finding it answers. A fix that removes the trigger by breaking behaviour users rely on (a second Ctrl-C that no longer exits, a disabled feature) has not resolved it. A fix applied at one site leaves the finding open at every other site in the change with the same cause.

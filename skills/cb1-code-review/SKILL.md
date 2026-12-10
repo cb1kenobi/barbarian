@@ -25,7 +25,7 @@ Read the target repository's applicable `AGENTS.md`, `CONTRIBUTING.md`, README, 
 1. Establish the goal and linked-ticket requirements before judging code.
 2. Read every changed hunk. For a change over about 300 lines or 5 files, split it into coherent file groups and review them in parallel, one agent per group, each with the full process and lenses, then reconcile coverage.
 3. For each file group, write down concrete failure hypotheses: at least one per applicable lens in [rules/lenses.md](rules/lenses.md), plus code-level ones (correctness, failure cleanup, security boundaries, concurrency, event-loop or hot-path cost, compatibility). Investigate each until it is confirmed or refuted by the code, a caller, or a run. Uncertainty means investigate. It does not mean drop the hypothesis.
-4. Report confirmed problems. A hypothesis you could neither confirm nor refute goes in the summary's Unverified list with what you checked, not into an inline comment.
+4. Report confirmed problems. A hypothesis you could neither confirm nor refute goes in the Unverified list of your review output with what you checked, never into an inline comment or a posted review body.
 5. Check tests, docs, and whether the solution is simpler than it needs to be.
 6. Check existing GitHub review discussion before posting. Never repeat a problem someone already raised.
 7. Report only problems introduced by the change or made materially worse by it, which includes moved code whose consequences the change alters. Do not turn the review into a backlog of unrelated pre-existing issues.
@@ -36,7 +36,7 @@ Default to one pass. If the user asks for deep, thorough, multipass, release, or
 
 ## Findings
 
-Order findings by severity: Critical, High, Medium, Low, Nit. Every finding needs a precise file and diff line, a concrete failure mode, the conditions that trigger it, and the simplest viable fix. Apply [the severity rubric](rules/severity.md) by user impact; do not lower severity merely because confidence is weak. Suppress the finding instead until it is verified. Avoid praise, style-only noise, vague suggestions, speculative warnings, and test-coverage complaints without a concrete uncovered failure mode.
+Order findings by severity: Critical, High, Medium, Low, Nit. Every finding needs a precise file and diff line, a concrete failure mode, the conditions that trigger it, and the simplest viable fix. Apply [the severity rubric](rules/severity.md) by user impact; do not lower severity merely because confidence is weak. Investigate until it is verified; a suspicion you cannot settle goes in the Unverified list, not into a finding. Avoid praise, style-only noise, vague suggestions, speculative warnings, and test-coverage complaints without a concrete uncovered failure mode.
 
 For a GitHub PR, batch confirmed inline findings into one review following [rules/github-comments.md](rules/github-comments.md). A clean review updates Barbarian only and posts nothing to GitHub. Do not post anything for a read-only local review.
 
