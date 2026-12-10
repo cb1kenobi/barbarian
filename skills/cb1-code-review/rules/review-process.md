@@ -12,8 +12,8 @@ Answer these in order:
 8. What existing callers, defaults, return values, timing, persisted data, or resource usage can regress?
 9. Do the relevant tests and build actually pass in the exact reviewed checkout?
 
-Then trace each changed function's success and failure paths. Pay particular attention to partial operations: locks, handles, temp files, database writes, network retries, and cleanup must remain correct when the middle step fails.
+Then apply [the lenses](lenses.md) to each file group, writing a concrete hypothesis for each before deciding a lens does not apply. Trace each changed function's success and failure paths. Pay particular attention to partial operations: locks, handles, temp files, database writes, network retries, and cleanup must remain correct when the middle step fails.
 
 Follow changed values across API, process, storage, and trust boundaries. Check both producers and consumers when a type, schema, default, or serialized format changes. Inspect call sites rather than assuming a function is used as its name suggests.
 
-Before reporting a finding, read enough surrounding code to demonstrate the failure and confirm that the reviewed change introduced or worsened it. Confidence and severity are separate: suppress unverified suspicions rather than presenting them at a lower severity.
+Before reporting a finding, read enough surrounding code to demonstrate the failure and confirm that the reviewed change introduced or worsened it. Confidence and severity are separate: do not present an unverified suspicion at a lower severity. Raise confidence by investigating: read the caller, run the code, or write a short reproduction. A suspicion still open after that goes in the Unverified list, not silently away.

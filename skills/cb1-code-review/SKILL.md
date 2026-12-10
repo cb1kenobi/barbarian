@@ -4,7 +4,7 @@ description: Generic, high-signal code review for GitHub pull requests, local br
 metadata:
   author: Chris Barber
   tags: code-review, pull-request, security, correctness, barbarian
-  version: 2.1.0
+  version: 2.2.0
 ---
 
 # CB1 Code Review
@@ -18,17 +18,19 @@ Review code without changing it. This skill may read, build, test, and post revi
 - Local branch: identify the remote default branch, compute its merge base with `HEAD`, and review that range.
 - Uncommitted changes: review in place. Do not attempt to put uncommitted state in a worktree.
 
-Read the target repository's applicable `AGENTS.md`, `CONTRIBUTING.md`, README, and local conventions before judging the change. Then read [rules/review-process.md](rules/review-process.md) and [rules/severity.md](rules/severity.md), consulting the relevant sections of [rules/language-focus.md](rules/language-focus.md). For a PR whose tests need to run, use [rules/worktree.md](rules/worktree.md). When Barbarian launched the review automatically, also read [rules/monitoring.md](rules/monitoring.md).
+Read the target repository's applicable `AGENTS.md`, `CONTRIBUTING.md`, README, and local conventions before judging the change. Then read [rules/review-process.md](rules/review-process.md), [rules/lenses.md](rules/lenses.md) and [rules/severity.md](rules/severity.md), consulting the relevant sections of [rules/language-focus.md](rules/language-focus.md). Review a PR from a checkout made per [rules/worktree.md](rules/worktree.md), not from the diff alone: confirming or refuting a finding needs whole files, callers and the ability to run code. When Barbarian launched the review automatically, also read [rules/monitoring.md](rules/monitoring.md); its bundle is then the whole input, so a hypothesis that needs code outside it goes in the Unverified list.
 
 ## Review posture
 
 1. Establish the goal and linked-ticket requirements before judging code.
-2. Read every changed hunk. For large changes, divide by coherent file groups and reconcile coverage.
-3. Trace candidate findings through surrounding code and callers. Report verified problems, not pattern matches.
-4. Check correctness, failure cleanup, security boundaries, concurrency, event-loop or hot-path cost, compatibility, tests, docs, and whether the solution is simpler than it needs to be.
-5. Check existing GitHub review discussion before posting. Never repeat a problem someone already raised.
-6. Report only problems introduced by the change or made materially worse by it. Do not turn the review into a backlog of unrelated pre-existing issues.
-7. Run the narrowest relevant tests when practical. State exactly what ran and what could not run.
+2. Read every changed hunk. For a change over about 300 lines or 5 files, split it into coherent file groups and review them in parallel, one agent per group, each with the full process and lenses, then reconcile coverage.
+3. For each file group, write down concrete failure hypotheses: at least one per applicable lens in [rules/lenses.md](rules/lenses.md), plus code-level ones (correctness, failure cleanup, security boundaries, concurrency, event-loop or hot-path cost, compatibility). Investigate each until it is confirmed or refuted by the code, a caller, or a run. Uncertainty means investigate. It does not mean drop the hypothesis.
+4. Report confirmed problems. A hypothesis you could neither confirm nor refute goes in the summary's Unverified list with what you checked, not into an inline comment.
+5. Check tests, docs, and whether the solution is simpler than it needs to be.
+6. Check existing GitHub review discussion before posting. Never repeat a problem someone already raised.
+7. Report only problems introduced by the change or made materially worse by it, which includes moved code whose consequences the change alters. Do not turn the review into a backlog of unrelated pre-existing issues.
+8. Run the narrowest relevant tests when practical. State exactly what ran and what could not run.
+9. Before calling a review clean, check recall. If the change is over about 300 lines and you have no findings, run one more pass over the largest file groups with only the lenses, the user's journey first. A large change with no findings is more often a shallow review than clean code.
 
 Default to one pass. If the user asks for deep, thorough, multipass, release, or cross-model review, use the available cross-model review workflow and union only independently verified findings.
 
@@ -55,11 +57,14 @@ When Barbarian launched the review automatically, do not call this integration; 
 
 Intent: <goal, linked ticket, and whether the change meets it>
 Tests: <commands and result, or why not run>
+Coverage: <file groups reviewed, lenses applied, hypotheses investigated>
 
 1. <title> — <severity>
    <path>:<line>
    Problem: <specific failure>
    Fix: <specific simpler correction>
+
+Unverified: <hypotheses you could neither confirm nor refute, with what you checked; omit when empty>
 ```
 
-When there are no findings, say what was checked, what tests ran, and any remaining coverage gap. A clean review is a valid result.
+When there are no findings, say what was checked, what tests ran, and any remaining coverage gap. A clean review is a valid result once the recall check in step 9 has run.
