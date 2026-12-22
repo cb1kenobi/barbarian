@@ -141,6 +141,27 @@ function messageFromResponse(body: unknown, fallback: string): string {
   return issue ? `${issue.path || 'config'}: ${issue.message || 'invalid value'}` : candidate.error || fallback;
 }
 
+function NumberInput({ value, onChange, ...constraints }: {
+  value: number;
+  onChange: (value: number) => void;
+  min?: string;
+  max?: string;
+  required?: boolean;
+}) {
+  const [empty, setEmpty] = useState(false);
+  return <input
+    type="number"
+    {...constraints}
+    value={empty ? '' : value}
+    onChange={(event) => {
+      const { value: raw, min } = event.currentTarget;
+      setEmpty(raw === '');
+      onChange(raw === '' ? Math.max(0, Number(min)) : Number(raw));
+    }}
+    onBlur={() => setEmpty(false)}
+  />;
+}
+
 function AgentPicker({
   selection, providers, modelsLoading, onChange,
 }: {
@@ -190,7 +211,7 @@ function CodeReviewAgentRow({
       modelsLoading={modelsLoading}
       onChange={(next) => onChange({ ...selection, ...next })}
     />
-    <label className="review-agent-priority"><span>Priority <small>higher runs first</small></span><input type="number" min="-1000" max="1000" value={selection.priority} onChange={(event) => onChange({ ...selection, priority: Number(event.target.value) })} /></label>
+    <label className="review-agent-priority"><span>Priority <small>higher runs first</small></span><NumberInput min="-1000" max="1000" value={selection.priority} onChange={(value) => onChange({ ...selection, priority: value })} /></label>
   </article>;
 }
 
@@ -372,7 +393,7 @@ export function SettingsModal({ onClose, onSaved }: { onClose: () => void; onSav
                 : 'Only applications running on this Mac can connect.'}</p>
             </div>
             <div className="settings-description-row">
-              <label><span>Port</span><input type="number" min="1024" max="65535" required value={draft.server.port} onChange={(event) => setDraft({ ...draft, server: { ...draft.server, port: Number(event.target.value) } })} /></label>
+              <label><span>Port</span><NumberInput min="1024" max="65535" required value={draft.server.port} onChange={(value) => setDraft({ ...draft, server: { ...draft.server, port: value } })} /></label>
               <p>Changing the address or port takes effect after the server restarts.</p>
             </div>
             <div className="settings-description-row">
@@ -393,7 +414,7 @@ export function SettingsModal({ onClose, onSaved }: { onClose: () => void; onSav
           </div></fieldset>
 
           <fieldset className="settings-section"><legend>Monitoring</legend><div className="settings-grid two">
-            <label><span>Interval (minutes)</span><input type="number" min="20" required value={draft.monitor.intervalMinutes} onChange={(event) => setDraft({ ...draft, monitor: { ...draft.monitor, intervalMinutes: Number(event.target.value) } })} /></label>
+            <label><span>Interval (minutes)</span><NumberInput min="20" required value={draft.monitor.intervalMinutes} onChange={(value) => setDraft({ ...draft, monitor: { ...draft.monitor, intervalMinutes: value } })} /></label>
             <label className="check-field"><input type="checkbox" checked={draft.monitor.runOnStartup} onChange={(event) => setDraft({ ...draft, monitor: { ...draft.monitor, runOnStartup: event.target.checked } })} /><span>Sync when server starts</span></label>
           </div></fieldset>
 
@@ -405,7 +426,7 @@ export function SettingsModal({ onClose, onSaved }: { onClose: () => void; onSav
                   <label><span>GitHub Repository (owner/name)</span><input required placeholder="owner/name" value={repository.name} onChange={(event) => updateRepository(index, { name: event.target.value })} /></label>
                   <label><span>Local repository path</span><input placeholder="/absolute/path/to/repository" value={repository.path} onChange={(event) => updateRepository(index, { path: event.target.value })} /></label>
                   <div className="repo-secondary-fields">
-                    <label className="repo-priority"><span>Priority</span><input type="number" value={repository.priority} onChange={(event) => updateRepository(index, { priority: Number(event.target.value) })} /></label>
+                    <label className="repo-priority"><span>Priority</span><NumberInput value={repository.priority} onChange={(value) => updateRepository(index, { priority: value })} /></label>
                     <label><span>Review skill</span><input required value={repository.reviewSkill} onChange={(event) => updateRepository(index, { reviewSkill: event.target.value })} /></label>
                     <label><span>Feedback skill</span><input placeholder="harper-engineering-guidelines" value={repository.feedbackSkill} onChange={(event) => updateRepository(index, { feedbackSkill: event.target.value })} /></label>
                     <div className="repo-watch-fields">
@@ -470,11 +491,11 @@ export function SettingsModal({ onClose, onSaved }: { onClose: () => void; onSav
 
           <fieldset className="settings-section"><legend>Agent behavior</legend><div className="settings-grid four">
             <label><span>Review routing</span><select value={draft.agents.reviewRouting} onChange={(event) => setDraft({ ...draft, agents: { ...draft.agents, reviewRouting: event.target.value as SettingsConfig['agents']['reviewRouting'] } })}><option value="random">Random</option><option value="round_robin">Round robin</option><option value="priority">Priority-based</option></select></label>
-            <label><span>Usage headroom <small>percent reserved</small></span><input type="number" min="0" max="100" value={draft.agents.usageHeadroomPercent} onChange={(event) => setDraft({ ...draft, agents: { ...draft.agents, usageHeadroomPercent: Number(event.target.value) } })} /></label>
-            <label><span>Max concurrent</span><input type="number" min="1" max="8" value={draft.agents.maxConcurrent} onChange={(event) => setDraft({ ...draft, agents: { ...draft.agents, maxConcurrent: Number(event.target.value) } })} /></label>
-            <label><span>Max attempts</span><input type="number" min="1" max="10" value={draft.agents.maxAutomaticAttempts} onChange={(event) => setDraft({ ...draft, agents: { ...draft.agents, maxAutomaticAttempts: Number(event.target.value) } })} /></label>
-            <label><span>Runs / PR / hour</span><input type="number" min="1" max="20" value={draft.agents.maxRunsPerPullRequestPerHour} onChange={(event) => setDraft({ ...draft, agents: { ...draft.agents, maxRunsPerPullRequestPerHour: Number(event.target.value) } })} /></label>
-            <label><span>Feedback retry base <small>minutes</small></span><input type="number" min="1" max="120" value={draft.agents.retryBaseMinutes} onChange={(event) => setDraft({ ...draft, agents: { ...draft.agents, retryBaseMinutes: Number(event.target.value) } })} /></label>
+            <label><span>Usage headroom <small>percent reserved</small></span><NumberInput min="0" max="100" value={draft.agents.usageHeadroomPercent} onChange={(value) => setDraft({ ...draft, agents: { ...draft.agents, usageHeadroomPercent: value } })} /></label>
+            <label><span>Max concurrent</span><NumberInput min="1" max="8" value={draft.agents.maxConcurrent} onChange={(value) => setDraft({ ...draft, agents: { ...draft.agents, maxConcurrent: value } })} /></label>
+            <label><span>Max attempts</span><NumberInput min="1" max="10" value={draft.agents.maxAutomaticAttempts} onChange={(value) => setDraft({ ...draft, agents: { ...draft.agents, maxAutomaticAttempts: value } })} /></label>
+            <label><span>Runs / PR / hour</span><NumberInput min="1" max="20" value={draft.agents.maxRunsPerPullRequestPerHour} onChange={(value) => setDraft({ ...draft, agents: { ...draft.agents, maxRunsPerPullRequestPerHour: value } })} /></label>
+            <label><span>Feedback retry base <small>minutes</small></span><NumberInput min="1" max="120" value={draft.agents.retryBaseMinutes} onChange={(value) => setDraft({ ...draft, agents: { ...draft.agents, retryBaseMinutes: value } })} /></label>
             <label className="check-field"><input type="checkbox" checked={draft.agents.autoReview} onChange={(event) => setDraft({ ...draft, agents: { ...draft.agents, autoReview: event.target.checked } })} /><span>Automatically review</span></label>
             <label className="check-field"><input type="checkbox" checked={draft.agents.autoAddressFeedback} onChange={(event) => setDraft({ ...draft, agents: { ...draft.agents, autoAddressFeedback: event.target.checked } })} /><span>Automatically address feedback on my PRs</span></label>
           </div></fieldset>
