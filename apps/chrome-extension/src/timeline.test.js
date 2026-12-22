@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { formatTimelineTime, renderTimeline } from './timeline.js';
 
 describe('review timeline', () => {
+  it('shows errors inline even when review setup failed before an agent ran', () => {
+    const html = renderTimeline([{
+      created_at: '2026-01-02T04:05:00Z', label: 'Initial AI review failed',
+      error: 'Could not fetch <diff>', agents: [],
+    }]);
+    expect(html).toContain('<span class="timeline-run-error">Could not fetch &lt;diff&gt;</span>');
+    expect(html).not.toContain('role="tooltip"');
+  });
+
   it('shows the completion verdict and retained agent output', () => {
     const html = renderTimeline([{
       created_at: '2026-01-02T04:05:00Z',

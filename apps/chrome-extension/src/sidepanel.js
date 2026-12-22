@@ -1,7 +1,7 @@
 import {
   appearanceStorageKey, applyAppearance, rememberAppearance, restoreAppearance,
 } from './appearance.js';
-import { pullRequestSummary, reviewRoundCount } from './review-content.js';
+import { pullRequestSummary, reviewFailureMessage, reviewRoundCount } from './review-content.js';
 import { renderMarkdown } from './markdown.js';
 import { shouldSubmitQuestion } from './chat-input.js';
 import { chatDraftKey, createChatDrafts } from './chat-drafts.js';
@@ -320,10 +320,12 @@ function renderContext(context) {
   const { review, assessment, findings = [], rounds = [], messages = [], timeline = [] } = context;
   const summary = pullRequestSummary(review);
   const reviewRounds = reviewRoundCount(review);
+  const failure = reviewFailureMessage(review);
   const counts = assessment?.counts || { open: review.findings_count || 0, resolved: 0, outdated: 0, total: review.findings_count || 0 };
   const reviewRunning = review.status === 'agent_working' || Boolean(review.manual_requested_at);
   main.innerHTML = `
     <div class="status ${escapeHtml(assessment?.tone || 'attention')}">${escapeHtml(assessment?.label || 'Needs Review')}</div>
+    ${failure ? `<section class="review-failure" role="status"><h2>Agent review failed</h2><pre>${escapeHtml(failure)}</pre></section>` : ''}
     <section class="review-actions"><h2>Review actions</h2><div class="actions"><button class="agent-review${reviewRunning ? ' running' : ''}" data-running="${reviewRunning}"><span class="button-icon" aria-hidden="true">${reviewRunning ? '■' : '▶'}</span><span>${reviewRunning ? 'Stop agent review' : 'Agent review'}</span></button><button class="secondary test-locally">Test locally</button></div><p class="action-status"></p>${review.workspace_path ? `<code class="workspace-path">${escapeHtml(review.workspace_path)}</code>` : ''}</section>
     <section><h2>Summary</h2><div class="summary markdown">${renderMarkdown(summary)}</div>${renderFixedIssues(review)}<p class="review-rounds" aria-label="${reviewRounds} agent review ${reviewRounds === 1 ? 'round' : 'rounds'}">AI Review Rounds: <strong>${reviewRounds}</strong></p></section>
 
@@ -451,6 +453,7 @@ async function runReviewAction(kind) {
 }
 
 function setReviewButton(running) {
+  document.querySelector('.review-failure')?.remove();
   const button = document.querySelector('.agent-review');
   if (!button) return;
   button.dataset.running = String(running);

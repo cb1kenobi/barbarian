@@ -12,6 +12,7 @@ import { repositoryBookmark, sortRepositoryBookmarks, type RepositoryBookmark } 
 import { sortWorkItems, type WorkSort } from './work-sort';
 import { isQueueSearchShortcut, matchesQueueSearch } from './queue-search';
 import { useCloseOnEscape } from './escape-layers';
+import { ReviewFailure } from './review-failure';
 import { greetingForTime } from './greeting';
 import { issueProgress } from './issue-display';
 import { captureChatScroll, isChatAtBottom, restoredChatScrollTop } from '../../chrome-extension/src/chat-scroll.js';
@@ -40,6 +41,7 @@ interface Review {
   pending_review_id: string | null; pending_review_comments: number;
   findings_count: number; review_skill: string; workspace_path: string | null; updated_at: string;
   head_sha: string; last_reviewed_sha: string | null;
+  last_agent_error: string | null;
   pending_reason: string | null; display_status?: string; priority_score: number;
   remote_created_at: string; remote_updated_at: string; last_agent_review_at: string | null;
   new_commit_count: number; review_round_count: number;
@@ -484,6 +486,7 @@ export function App() {
               <button type="button" className="review-card-open" aria-label={`Open authored PR ${review.repository} #${review.number}: ${review.title}`} />
               <div className="review-card-head"><span><span className="repo">{repositoryName(review.repository)}</span><span className="pr">#{review.number}</span></span><FeedbackBadges review={review} onAgentFailed={() => setFailedReview(review.id)} /></div>
               <h3>{review.title}</h3><p><InlineCode text={review.simple_summary} /></p>
+              <ReviewFailure review={review} />
               <footer className="review-card-footer"><ReviewMetadata review={review} timezone={dashboard?.profile.timezone} now={now} /></footer>
             </article>)}
             {!feedback.length && <Empty message={queueSearch && allFeedback.length ? 'No authored pull requests match these filters.' : `You have no open ${showDraftFeedback ? '' : 'ready '}pull requests in the watched repositories.`} />}
@@ -503,6 +506,7 @@ export function App() {
               <button type="button" className="review-card-open" aria-label={`Open review ${review.repository} #${review.number}: ${review.title}`} />
               <div className="review-card-head"><span><span className="repo">{repositoryName(review.repository)}</span><span className="pr">#{review.number}</span></span><ReviewBadges review={review} onAgentFailed={() => setFailedReview(review.id)} /></div>
               <h3>{review.title}</h3><p><InlineCode text={review.simple_summary} /></p>
+              <ReviewFailure review={review} />
               <footer className="review-card-footer"><ReviewMetadata review={review} timezone={dashboard?.profile.timezone} now={now} /></footer>
             </article>)}
             {!reviews.length && <Empty message={queueSearch || reviewRepository !== 'all' || showDraftReviews ? 'No code reviews match these filters.' : 'No pull requests currently need your review.'} />}
@@ -940,7 +944,9 @@ function ReviewDrawer({ id, revision, timezone, now, onClose, onChanged, onAgent
   };
 
   return <div className="drawer-backdrop" onMouseDown={onClose}><aside className="drawer" onMouseDown={(event) => event.stopPropagation()}><button className="drawer-close" onClick={onClose}>×</button>
-    {!review ? <p>Loading review…</p> : <><div className="drawer-details"><div className="drawer-review-heading"><span className="section-label">{review.repository} · #{review.number} · BY {review.author.startsWith('@') ? review.author : `@${review.author}`}</span><div className="drawer-status">{review.is_authored ? <FeedbackBadges review={review} onAgentFailed={onAgentFailed} /> : <ReviewBadges review={review} onAgentFailed={onAgentFailed} />}{!review.is_authored && review.pending_reason && <span>Queued: {review.pending_reason.replaceAll('_', ' ')}</span>}</div></div><h2>{review.title}</h2><div className="drawer-description"><p className="plain-summary"><InlineCode text={review.simple_summary} /></p><FixedIssues review={review} /></div>
+    {!review ? <p>Loading review…</p> : <><div className="drawer-details"><div className="drawer-review-heading"><span className="section-label">{review.repository} · #{review.number} · BY {review.author.startsWith('@') ? review.author : `@${review.author}`}</span><div className="drawer-status">{review.is_authored ? <FeedbackBadges review={review} onAgentFailed={onAgentFailed} /> : <ReviewBadges review={review} onAgentFailed={onAgentFailed} />}{!review.is_authored && review.pending_reason && <span>Queued: {review.pending_reason.replaceAll('_', ' ')}</span>}</div></div><h2>{review.title}</h2>
+      <ReviewFailure review={review} onDetails={onAgentFailed} />
+      <div className="drawer-description"><p className="plain-summary"><InlineCode text={review.simple_summary} /></p><FixedIssues review={review} /></div>
       {review.pending_review_id && <p className="plain-summary">{review.pending_review_comments} draft review {review.pending_review_comments === 1 ? 'comment is' : 'comments are'} waiting for you to review and submit on GitHub.</p>}
       <div className="drawer-review-metadata"><ReviewMetadata review={review} timezone={timezone} now={now} /></div>
       <div className="drawer-actions"><div className="review-combo"><button disabled={!!busy || !automaticReviewAvailable} onClick={() => void action('review', () => api(`/api/reviews/${encodeURIComponent(id)}/run-review`, { method: 'POST', body: '{}' }))}>{busy === 'review' ? 'Starting…' : '▶ Agent review'}</button><ReviewAgentPicker reviewAgents={reviewAgents} busy={!!busy} onSelect={(agentId) => void action('review', () => api(`/api/reviews/${encodeURIComponent(id)}/run-review`, { method: 'POST', body: JSON.stringify(agentId ? { agentId } : {}) }))} /></div><button disabled={!!busy} onClick={() => void action('workspace', () => api(`/api/reviews/${encodeURIComponent(id)}/workspace`, { method: 'POST', body: '{}' }))}>{busy === 'workspace' ? 'Cloning & building…' : review.workspace_path ? 'Rebuild workspace' : 'Prepare locally'}</button>{review.workspace_path && <button disabled={!!busy} onClick={() => void action('cleanup', () => api(`/api/reviews/${encodeURIComponent(id)}/workspace`, { method: 'DELETE' }))}>Clean up</button>}<a href={review.pending_review_id ? `${review.url}/files` : review.url} target="_blank">{review.pending_review_id ? 'Review draft on GitHub ↗' : 'Open GitHub ↗'}</a><button className="danger-button" disabled={!!busy} onClick={() => void ignore()}>{busy === 'ignore' ? 'Ignoring…' : 'Ignore PR'}</button></div>
@@ -974,7 +980,8 @@ function ReviewDrawer({ id, revision, timezone, now, onClose, onChanged, onAgent
       <form className="chat-form" onSubmit={(event) => void send(event)}>{agentWorkspace && <label className="chat-workspace"><input type="checkbox" checked={workspaceWrite} onChange={(event) => setWorkspaceWrite(event.target.checked)} /><span>Work in local branch <strong>{agentWorkspace.branchName}</strong><small>{agentWorkspace.path}</small></span></label>}<textarea value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={submitOnEnter} placeholder={review.needs_input ? "Answer Barbarian’s question to resume the feedback fix…" : "Ask about this pull request…"} /></form></section>
       : <section className="review-timeline" role="tabpanel">{timeline.length ? <ol>{timeline.map((event) => <li key={event.id}>
         <time title={formatSyncTimestamp(event.created_at, timezone)}>{formatTimelineTime(event.created_at, timezone)}</time>
-        {event.agents.length || event.outcome || event.error ? <span className="timeline-agent" tabIndex={0}>{event.label}<span className="timeline-agent-tooltip" role="tooltip">{event.outcome && <span className={`timeline-outcome ${event.outcome.verdict}`}><strong>{event.outcome.verdict === 'ready' ? 'Ready' : `${event.outcome.findings} ${event.outcome.findings === 1 ? 'finding' : 'findings'}`}</strong>{event.outcome.summary && <span>{event.outcome.summary}</span>}</span>}{event.error && <span className="timeline-run-error">{event.error}</span>}{event.agents.map((agent) => <span className="timeline-run" key={`${event.id}:${agent.id}`}><span className="timeline-run-heading"><strong>{agent.provider}</strong><span>{agent.status}</span></span><span>{agent.model} · {agent.effort === 'CLI default' ? 'default effort' : `${agent.effort} effort`}</span>{agent.error && agent.error !== event.error && <span className="timeline-run-error">{agent.error}</span>}<pre>{agent.output || (agent.status === 'running' ? 'Agent is still running…' : 'No output was retained for this run.')}</pre></span>)}</span></span> : <span>{event.label}</span>}
+        {event.agents.length || event.outcome ? <span className="timeline-agent" tabIndex={0}>{event.label}<span className="timeline-agent-tooltip" role="tooltip">{event.outcome && <span className={`timeline-outcome ${event.outcome.verdict}`}><strong>{event.outcome.verdict === 'ready' ? 'Ready' : `${event.outcome.findings} ${event.outcome.findings === 1 ? 'finding' : 'findings'}`}</strong>{event.outcome.summary && <span>{event.outcome.summary}</span>}</span>}{event.agents.map((agent) => <span className="timeline-run" key={`${event.id}:${agent.id}`}><span className="timeline-run-heading"><strong>{agent.provider}</strong><span>{agent.status}</span></span><span>{agent.model} · {agent.effort === 'CLI default' ? 'default effort' : `${agent.effort} effort`}</span>{agent.error && agent.error !== event.error && <span className="timeline-run-error">{agent.error}</span>}<pre>{agent.output || (agent.status === 'running' ? 'Agent is still running…' : 'No output was retained for this run.')}</pre></span>)}</span></span> : <span>{event.label}</span>}
+        {event.error && <span className="timeline-run-error">{event.error}</span>}
       </li>)}</ol> : <p className="timeline-empty">No timeline events have been recorded for this PR yet.</p>}</section>}
     </>}
   </aside></div>;
