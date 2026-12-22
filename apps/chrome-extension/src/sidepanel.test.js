@@ -88,6 +88,23 @@ async function panel(data = {}, reviewDetails = {}) {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+describe('side panel review failures', () => {
+  it('shows the failure even with a pending draft and clears it on retry', async () => {
+    const review = { id: 'owner/repo#1', status: 'agent_failed', last_agent_error: 'GitHub <error>\nTry again' };
+    const p = await panel({}, { review, assessment: { label: 'Pending human review' } });
+    expect(p.nodes.main.markup).toContain('Pending human review');
+    expect(p.nodes.main.markup).toContain('Agent review failed');
+    for (const tab of ['review-room', 'findings', 'timeline']) {
+      await p.selectTab(tab);
+      expect(p.nodes.main.markup).toContain('<pre>GitHub &lt;error&gt;\nTry again</pre>');
+    }
+    review.status = 'agent_working';
+    await p.update();
+    expect(p.nodes.main.markup).not.toContain('Try again');
+    expect(p.nodes.main.markup).not.toContain('Agent review failed');
+  });
+});
+
 describe('side panel chat drafts', () => {
   it('renders embedded HTML in the PR overview without leaking into the panel', async () => {
     const p = await panel({}, { review: {
