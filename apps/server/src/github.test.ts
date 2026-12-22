@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as processes from './process.js';
 import {
   assignedToViewerOrUnassigned,
   convertIssue,
   discussionWatermark,
+  fetchPullRequestReviewBundle,
   isAiReviewComment,
   priorityFor,
   reviewAttribution,
@@ -139,6 +141,34 @@ describe('issue discovery signals', () => {
       path: '', reviewSkill: 'cb1-code-review', feedbackSkill: '', labels: {},
     });
     expect(priority).toEqual({ score: 17, reasons: ['repository +17'] });
+  });
+});
+
+describe('fetchPullRequestReviewBundle', () => {
+  it('captures a diff containing terminal escapes and preserves comment locations', async () => {
+    const diff = 'diff --git a/log b/log\n--- a/log\n+++ b/log\n@@ -1 +1,2 @@\n line\n+\x1b[31mred\x1b[0m\n';
+    using run = vi.spyOn(processes, 'runProcess').mockImplementation(async (_, args) => {
+      if (args[0] === 'pr' && args[1] === 'diff') {
+        if (args.includes('--allow-escape-sequences')) return { exitCode: 0, stdout: diff, stderr: '' };
+        return { exitCode: 1, stdout: '', stderr: 'the diff contains terminal escape sequences; pass --allow-escape-sequences to output it anyway' };
+      }
+      return { exitCode: 0, stdout: args[0] === 'pr' ? '{"headRefOid":"abc"}' : '[]', stderr: '' };
+    });
+    const bundle = await fetchPullRequestReviewBundle('Acme/repo', 7);
+    expect(run).toHaveBeenCalledTimes(5);
+    expect(run).toHaveBeenCalledWith('gh', ['pr', 'diff', '7', '--repo', 'Acme/repo', '--allow-escape-sequences'],
+      expect.objectContaining({ maxOutputCharacters: 4_000_000 }));
+    expect(bundle.diff).toBe(diff);
+    expect(JSON.stringify(bundle)).not.toContain('\x1b');
+    expect(reviewableDiffLines(bundle.diff).has(['log', 'RIGHT', '2'].join('\0'))).toBe(true);
+  });
+
+  it('does not retry unrelated diff failures', async () => {
+    using run = vi.spyOn(processes, 'runProcess').mockImplementation(async (_, args) =>
+      args[1] === 'diff' ? { exitCode: 1, stdout: '', stderr: 'GitHub unavailable' }
+        : { exitCode: 0, stdout: '[]', stderr: '' });
+    await expect(fetchPullRequestReviewBundle('Acme/repo', 7)).rejects.toThrow('GitHub unavailable');
+    expect(run).toHaveBeenCalledTimes(4);
   });
 });
 

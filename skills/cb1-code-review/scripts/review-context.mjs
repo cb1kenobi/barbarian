@@ -19,8 +19,12 @@ const metadata = JSON.parse(await run([
   '--json', 'number,title,body,url,author,headRefOid,headRefName,baseRefName,files,commits,closingIssuesReferences,reviews,reviewDecision,statusCheckRollup',
 ]));
 const expectedHead = metadata.headRefOid;
+const diffArgs = ['pr', 'diff', String(number), '--repo', repository];
 const [diff, inlineComments, issueComments, reviewEvents] = await Promise.all([
-  run(['pr', 'diff', String(number), '--repo', repository]),
+  run(diffArgs).catch((error) => {
+    if (!error.stderr?.includes('diff contains terminal escape sequences')) throw error;
+    return run([...diffArgs, '--allow-escape-sequences']);
+  }),
   paginated(`repos/${repository}/pulls/${number}/comments?per_page=100`),
   paginated(`repos/${repository}/issues/${number}/comments?per_page=100`),
   paginated(`repos/${repository}/pulls/${number}/reviews?per_page=100`),

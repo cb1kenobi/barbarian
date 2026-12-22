@@ -374,7 +374,13 @@ export async function fetchPullRequestReviewBundle(repository: string, number: n
     ['api', `repos/${repository}/issues/${number}/comments?per_page=100`, '--paginate', '--slurp'],
   ];
   const results = await Promise.all(commands.map(async (args) => {
-    const result = await runProcess('gh', args, { timeoutMs: 120_000, maxOutputCharacters: 4_000_000 });
+    const options = { timeoutMs: 120_000, maxOutputCharacters: 4_000_000 };
+    let result = await runProcess('gh', args, options);
+    // Older gh versions lack this flag. The diff is captured for JSON, never printed to a terminal.
+    if (result.exitCode !== 0 && args[0] === 'pr' && args[1] === 'diff'
+      && result.stderr.includes('diff contains terminal escape sequences')) {
+      result = await runProcess('gh', [...args, '--allow-escape-sequences'], options);
+    }
     if (result.exitCode !== 0) throw new Error(result.stderr.trim() || 'GitHub CLI request failed');
     return result.stdout;
   }));
